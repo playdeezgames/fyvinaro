@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fyvinaro</title>
+<style>
+  :root { --bg: #14161f; --fg: #ece9e0; --dim: #a5a7b5; --btn: #3a4166; --btn-hover: #4d5685; --cell: #262a3b; --edge: #3d4360; --good: #9cc48a; --pick: #fff6d8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 18px/1.45 Georgia, "Times New Roman", serif; }
+  main { max-width: 66rem; margin: 0 auto; padding: 14px; min-height: 85vh; display: grid; gap: 14px 28px; align-items: start; align-content: start; }
+  main.comb { grid-template-columns: min(60vw, calc((100vh - 90px) * 1.08), 680px) minmax(15rem, 1fr); }
+  main:not(.comb) { max-width: 38rem; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.6rem; }
+  p { margin: 0 0 0.7rem; }
+  .stat { color: var(--dim); font-size: 0.95rem; margin-bottom: 0.4rem; }
+  .good { border-left: 3px solid var(--good); padding-left: 0.6rem; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.9rem 0; }
+  button { font: inherit; color: var(--fg); background: var(--btn); border: 0; border-radius: 6px; cursor: pointer; }
+  .buttons button { font-size: 1rem; padding: 0.5rem 0.85rem; min-width: 2.6rem; }
+  .buttons button:hover { background: var(--btn-hover); }
+  button:focus-visible { outline: 3px solid var(--pick); outline-offset: 1px; }
+  #comb { width: 100%; display: block; }
+  #comb[hidden] { display: none; }
+  .cell { cursor: default; outline: none; }
+  .cell > path { fill: var(--cell); stroke: var(--edge); stroke-width: 0.06; }
+  .cell.piece:not(.gone), .cell.open { cursor: pointer; }
+  .cell.held > path { stroke: var(--pick); stroke-width: 0.14; }
+  .cell:focus-visible > path { stroke: #fff; stroke-width: 0.2; }
+  .cell circle { display: none; fill: var(--dim); }
+  .cell.open circle { display: inline; }
+  .cell.open:hover circle { fill: var(--pick); }
+  .cell use { pointer-events: none; }
+  .cell:not(.piece) use { display: none; }
+  .cell.held use { transform: scale(1.18); }
+  .cell.came use { animation: land 0.35s ease-out; }
+  .cell.gone use { animation: leave 0.55s ease-in var(--wait, 0s) forwards; }
+  .cell.gone > path { animation: flare 0.6s ease-out var(--wait, 0s); }
+  @keyframes land { from { transform: translateY(-0.7px) scale(0.4); opacity: 0; } }
+  @keyframes leave { 35% { transform: scale(1.5); opacity: 1; } to { transform: scale(0.1) rotate(200deg); opacity: 0; } }
+  @keyframes flare { 25% { fill: var(--pick); stroke: #fff; } }
+  #stage { position: relative; }
+  #stage[hidden] { display: none; }
+  #fx { pointer-events: none; }
+  #cheer { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; pointer-events: none; text-align: center; opacity: 0; font-weight: bold; color: var(--pick); text-shadow: 0 0 0.12em #000, 0 0 0.3em #000, 0 0.05em 0.6em #000; }
+  #cheer span { font-size: clamp(1.7rem, 6vw, 3.4rem); line-height: 1.1; }
+  #cheer b { font-size: clamp(3rem, 12vw, 6.5rem); line-height: 1; color: #f4c430; }
+  footer button { background: none; color: var(--dim); text-decoration: underline; padding: 0.3rem; }
+  @media (prefers-reduced-motion: reduce) { .cell.came use { animation: none; } .cell.gone use { display: none; } .cell.gone > path { animation: none; } }
+  .next { display: flex; align-items: center; gap: 0.5rem; }
+  .next svg { width: 2.3rem; height: 2.3rem; }
+  footer { max-width: 66rem; margin: 0 auto; padding: 14px; text-align: center; font-size: 0.8rem; color: var(--dim); }
+  footer a { color: var(--dim); }
+  @media (max-width: 760px) {
+    main, main.comb { padding: 10px; grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <!-- In the order of the colours; each has its own shape too. -->
+  <g id="piece-1"><circle r="0.52" fill="#e8505b"/></g>
+  <g id="piece-2"><path d="M0 -0.64 L0.17 -0.22 L0.62 -0.19 L0.27 0.1 L0.38 0.54 L0 0.3 L-0.38 0.54 L-0.27 0.1 L-0.62 -0.19 L-0.17 -0.22 Z" fill="#f4c430"/></g>
+  <g id="piece-3"><path d="M0 -0.6 L0.58 0.42 H-0.58 Z" fill="#4fbf67"/></g>
+  <g id="piece-4"><rect x="-0.45" y="-0.45" width="0.9" height="0.9" rx="0.08" fill="#4c9bf0"/></g>
+  <g id="piece-5"><path d="M0 -0.66 L0.42 0 L0 0.66 L-0.42 0 Z" fill="#bd84ea"/></g>
+  <g id="piece-6"><path d="M-0.18 -0.56 H0.18 V-0.18 H0.56 V0.18 H0.18 V0.56 H-0.18 V0.18 H-0.56 V-0.18 H-0.18 Z" fill="#f1ede3"/></g>
+</defs></svg>
+<main id="game"><div id="stage" hidden><svg id="comb" role="group" aria-label="The comb"></svg><div id="cheer" aria-hidden="true"></div></div><section id="panel"></section></main>
+<footer>
+  Fyvinaro by TheGrumpyGameDev. Code, words and pictures made by an AI agent (Claude Code) at the author's direction.<span class="ll-only" hidden> Feedback by LootLocker.</span>
+  <br><button type="button" id="sound"></button> · <span class="ll-only" hidden><a href="#" id="feedback-link">Send feedback</a> · </span><a href="https://thegrumpygamedev.itch.io/">itch.io</a> · <a href="https://playdeezgames.github.io/oeuvre-of-splorr/">more metaphors</a>
+</footer>
+<script src="odin.js"></script>
+<script src="lootlocker.js"></script>
+<script>
+// Feedback (the shared SPLORR!! LootLocker form, splorr/Tech/LootLocker.md in the vault). The link stays
+// hidden until LL_KEY is filled in; making the LootLocker game is the user's call.
+const LL_DOMAIN = "";
+const LL_KEY = "";
+const feedback = LL_KEY ? LootLocker({
+  domain: LL_DOMAIN, key: LL_KEY, version: "0.1.0", idKey: "fyvinaro:ll-player",
+}).feedbackDialog({ game: "Fyvinaro" }) : null;
+if (feedback) {
+  document.querySelectorAll(".ll-only").forEach((el) => { el.hidden = false; });
+  document.getElementById("feedback-link").addEventListener("click", (e) => { e.preventDefault(); feedback.open(); });
+}
+</script>
+<script>
+"use strict";
+(() => {
+  // Orders and numbers must match odin/screens.odin; the_page_tables_match pins them.
+  const KIND = ["h1", "text", "stat", "good", "button", "next", "cheer"];
+  const SOUND = ["", "pick", "put", "blocked", "line", "back", "over", "best", "start"];
+  const FLAG = ["held", "open", "came", "gone"];
+  const NAME = ["", "red circle", "yellow star", "green triangle", "blue square", "purple diamond", "white cross"]; // as #piece-1 on
+  const KEYS = { t: 6, n: 9 }, PUT_DOWN = 5, CELL = 4;
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const GAME = "fyvinaro:game", SVG = "http://www.w3.org/2000/svg", WIDE = Math.sqrt(3);
+  const root = document.getElementById("game"), stage = document.getElementById("stage"), comb = document.getElementById("comb"), banner = document.getElementById("cheer"), panel = document.getElementById("panel");
+  const memory = new odin.WasmMemoryInterface();
+  const act = (action, arg = 0) => memory.exports.on_click(action, arg);
+  const bytes = (ptr, len) => new Uint8Array(memory.memory.buffer, ptr, len);
+  let elems = [], cells = [], hexes = [], fx = null, at = 0; // at: where the arrow keys are
+
+  const make = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+  const x = (c) => WIDE * (c.q + c.r / 2), y = (c) => 1.5 * c.r;
+  // The hexes are made once for a size and then only restyled, so the keyboard keeps its place.
+  const buildComb = () => {
+    const h = Math.max(...cells.map(y)) + 1.1, w = Math.max(...cells.map(x)) + WIDE / 2 + 0.1;
+    comb.setAttribute("viewBox", `${-w} ${-h} ${2 * w} ${2 * h}`);
+    hexes = cells.map((c, i) => {
+      const el = document.createElementNS(SVG, "g"), path = document.createElementNS(SVG, "path"), dot = document.createElementNS(SVG, "circle");
+      path.setAttribute("d", `M0 -1 L${WIDE / 2} -0.5 V0.5 L0 1 L${-WIDE / 2} 0.5 V-0.5 Z`);
+      dot.setAttribute("r", 0.13);
+      el.setAttribute("transform", `translate(${x(c)} ${y(c)})`);
+      el.setAttribute("role", "button");
+      el.append(path, dot, document.createElementNS(SVG, "use"));
+      el.addEventListener("click", () => { at = i; act(CELL, i); });
+      return el;
+    });
+    fx = document.createElementNS(SVG, "g"); // sparks, over everything
+    fx.id = "fx";
+    comb.replaceChildren(...hexes, fx);
+    at = Math.floor(cells.length / 2);
+  };
+
+  const drawComb = () => {
+    if (hexes.length !== cells.length) buildComb();
+    const row0 = cells[0].r;
+    cells.forEach((c, i) => {
+      const el = hexes[i];
+      el.setAttribute("class", ["cell", ...(c.piece ? ["piece"] : []), ...c.on].join(" "));
+      if (c.piece) el.lastChild.setAttribute("href", `#piece-${c.piece}`);
+      el.setAttribute("tabindex", i === at ? 0 : -1);
+      const col = i - cells.findIndex((o) => o.r === c.r) + 1;
+      el.setAttribute("aria-label", `Row ${c.r - row0 + 1}, cell ${col}: ${!c.piece || c.on.includes("gone") ? "empty" : NAME[c.piece]}${c.on.includes("held") ? ", picked up" : c.on.includes("open") ? ", can be reached" : ""}`);
+    });
+  };
+
+  // --- The fuss made over a line: its pieces go off one after another from the one just put down, a hop
+  // runs out through the rest, and the words go up. Six or more get confetti as well. Nothing waits for
+  // it, so the next move can be made at once.
+  const POP = 0.09; // seconds between pieces, in step with the notes of the "line" sound
+  const COLOUR = ["", "#e8505b", "#f4c430", "#4fbf67", "#4c9bf0", "#bd84ea", "#f1ede3"]; // as the pieces
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const spark = (x0, y0, dx, dy, fall, size, colour, wait, ms) => {
+    const el = document.createElementNS(SVG, "rect");
+    for (const [k, v] of Object.entries({ x: -size / 2, y: -size / 2, width: size, height: size, rx: size / 4, fill: colour })) el.setAttribute(k, v);
+    fx.append(el);
+    const turn = Math.random() * 720 - 360;
+    const go = el.animate([
+      { transform: `translate(${x0}px, ${y0}px)`, opacity: 1 },
+      { transform: `translate(${x0 + dx * 0.7}px, ${y0 + dy * 0.7}px) rotate(${turn / 2}deg)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${x0 + dx}px, ${y0 + dy + fall}px) rotate(${turn}deg)`, opacity: 0 },
+    ], { duration: ms, delay: wait, easing: "ease-out", fill: "both" });
+    go.onfinish = go.oncancel = () => el.remove();
+    if (wait) { el.style.visibility = "hidden"; setTimeout(() => { el.style.visibility = ""; }, wait); }
+  };
+  const celebrate = (cheer) => {
+    const words = [make("span", "", cheer.text)];
+    if (cheer.arg) words.push(make("b", "", `+${cheer.arg}`));
+    banner.replaceChildren(...words);
+    banner.getAnimations().forEach((a) => a.cancel());
+    const gone = cells.map((c, i) => i).filter((i) => cells[i].on.includes("gone"));
+    const from = cells[at], far = (i) => Math.hypot(x(cells[i]) - x(from), y(cells[i]) - y(from));
+    gone.sort((a, b) => far(a) - far(b));
+    const wait = Math.max(0, gone.length - 3) * POP * 1000;
+    if (calm.matches) {
+      banner.animate([{ opacity: 1 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: 2200 });
+      return;
+    }
+    banner.animate([
+      { opacity: 0, transform: "scale(0.2) rotate(-8deg)" },
+      { opacity: 1, transform: "scale(1.2) rotate(3deg)", offset: 0.14 },
+      { opacity: 1, transform: "scale(1)", offset: 0.24 },
+      { opacity: 1, transform: "scale(1.03)", offset: 0.78 },
+      { opacity: 0, transform: "scale(1.25) translateY(-14%)" },
+    ], { duration: 2000 + 120 * gone.length, delay: wait, easing: "ease-out" });
+    gone.forEach((i, n) => {
+      const c = cells[i], start = n * POP * 1000 + 150;
+      hexes[i].style.setProperty("--wait", `${n * POP}s`);
+      const sparks = 7 + 2 * (gone.length - 5);
+      for (let k = 0; k < sparks; k++) {
+        const a = (k + Math.random()) / sparks * 2 * Math.PI, r = 1.2 + Math.random() * 1.8;
+        spark(x(c), y(c), r * Math.cos(a), r * Math.sin(a), 0.9, 0.14 + Math.random() * 0.14, k % 3 ? COLOUR[c.piece] : "#fff6d8", start, 800 + Math.random() * 400);
+      }
+    });
+    cells.forEach((c, i) => {
+      if (!c.piece || gone.includes(i)) return;
+      hexes[i].lastChild.animate([{ transform: "none" }, { transform: "translateY(-0.38px) scale(1.08)" }, { transform: "none" }],
+        { duration: 340, delay: wait + far(i) * 55, easing: "ease-in-out" });
+    });
+    const confetti = cheer.arg ? Math.max(0, gone.length - 5) * 30 : 90;
+    for (let k = 0; k < Math.min(confetti, 150); k++) {
+      spark((Math.random() * 2 - 1) * 8, -8 - Math.random() * 2, Math.random() * 3 - 1.5, 9 + Math.random() * 5, 3, 0.2 + Math.random() * 0.15,
+        COLOUR[1 + k % 6], wait + Math.random() * 900, 1700 + Math.random() * 900);
+    }
+  };
+
+  // --- Sounds, all made here. The browser only allows them after a click or a key, which is when they're wanted.
+  const QUIET = "fyvinaro:quiet", soundButton = document.getElementById("sound");
+  let audio = null, quiet = false;
+  try { quiet = localStorage.getItem(QUIET) === "1"; } catch { /* private window */ }
+  const note = (hz, when, secs, gain = 0.12, wave = "triangle", slide = hz) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + when;
+    o.type = wave;
+    o.frequency.setValueAtTime(hz, t);
+    o.frequency.exponentialRampToValueAtTime(slide, t + secs);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + secs);
+    o.connect(g).connect(audio.destination);
+    o.start(t);
+    o.stop(t + secs + 0.02);
+  };
+  const SCALE = [523.25, 587.33, 659.26, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093];
+  const chord = (when, secs, gain, ...hz) => hz.forEach((f) => { note(f, when, secs, gain); note(f, when, secs * 0.7, gain * 0.25, "sawtooth"); });
+  const PLAY = {
+    pick: () => note(520, 0, 0.08, 0.1, "triangle", 680),
+    put: () => { note(300, 0, 0.1, 0.16, "sine", 170); [0.12, 0.19, 0.26].forEach((t, i) => note(210 - 25 * i, t, 0.09, 0.12, "sine", 110)); },
+    blocked: () => { note(140, 0, 0.09, 0.07, "square", 120); note(105, 0.1, 0.14, 0.07, "square", 90); },
+    line: (n) => {
+      for (let i = 0; i < n; i++) note(SCALE[Math.min(i, SCALE.length - 1)], i * POP, 0.22, 0.13);
+      const end = n * POP + 0.03; // ta-daa
+      chord(end, 0.14, 0.07, 523.25, 659.26, 783.99);
+      chord(end + 0.16, 0.8, 0.08, 523.25, 659.26, 783.99, 1046.5);
+      note(130.81, end + 0.16, 0.8, 0.16, "triangle");
+      for (let i = 0; i < (n - 5) * 4 && i < 20; i++) note(SCALE[5 + (i * 2) % 6], end + 0.3 + i * 0.05, 0.16, 0.05);
+    },
+    back: () => note(560, 0, 0.16, 0.1, "triangle", 260),
+    over: () => [392, 349.23, 311.13, 261.63].forEach((f, i) => note(f, i * 0.2, i === 3 ? 0.7 : 0.22, 0.12)),
+    best: () => {
+      [[523.25, 0], [523.25, 0.13], [523.25, 0.26], [698.46, 0.39], [659.26, 0.65], [698.46, 0.78]].forEach(([f, t]) => chord(t, 0.2, 0.07, f, f * 1.26));
+      chord(0.95, 1.1, 0.08, 523.25, 659.26, 783.99, 1046.5);
+      note(130.81, 0.95, 1.1, 0.16);
+    },
+    start: () => [392, 523.25, 659.26].forEach((f, i) => note(f, i * 0.07, 0.14, 0.1)),
+  };
+  const play = (name, n) => {
+    if (quiet) return;
+    try {
+      audio ??= new AudioContext();
+      if (audio.state === "suspended") audio.resume();
+      PLAY[name](n);
+    } catch { /* no sound here */ }
+  };
+  const showSound = () => { soundButton.textContent = `Sound is ${quiet ? "off" : "on"} (M)`; };
+  const toggleSound = () => {
+    quiet = !quiet;
+    try { localStorage.setItem(QUIET, quiet ? "1" : "0"); } catch { /* not kept */ }
+    if (quiet) audio?.suspend(); else play("pick");
+    showSound();
+  };
+  soundButton.addEventListener("click", toggleSound);
+  showSound();
+
+  const render = () => {
+    const focused = document.activeElement?.dataset?.action;
+    root.className = cells.length ? "comb" : "";
+    stage.toggleAttribute("hidden", !cells.length);
+    if (cells.length) drawComb();
+    panel.replaceChildren();
+    const cheer = elems.find((e) => KIND[e.kind] === "cheer");
+    if (cheer) celebrate(cheer);
+    let row = null; // neighbouring buttons share a row
+    for (const e of elems) {
+      const kind = KIND[e.kind];
+      if (kind === "cheer") continue;
+      if (kind === "button") {
+        const el = make("button", "", e.text);
+        el.type = "button";
+        el.dataset.action = e.action;
+        el.addEventListener("click", () => act(e.action, e.arg));
+        if (panel.lastChild !== row || !row) { row = make("div", "buttons"); panel.append(row); }
+        row.append(el);
+      } else if (kind === "next") {
+        const el = make("div", "next stat", e.text);
+        for (let n = e.arg; n > 0; n >>= 3) {
+          const svg = document.createElementNS(SVG, "svg"), use = document.createElementNS(SVG, "use");
+          svg.setAttribute("viewBox", "-0.8 -0.8 1.6 1.6");
+          svg.setAttribute("role", "img");
+          svg.setAttribute("aria-label", NAME[n & 7]);
+          use.setAttribute("href", `#piece-${n & 7}`);
+          svg.append(use);
+          el.append(svg);
+        }
+        panel.append(el);
+      } else {
+        const el = make(kind === "h1" ? "h1" : "p", kind === "h1" ? "" : kind, e.text);
+        if (kind === "good") el.setAttribute("role", "status");
+        panel.append(el);
+      }
+    }
+    if (focused) panel.querySelector(`[data-action="${focused}"]`)?.focus({ preventScroll: true });
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.key.toLowerCase() === "m" && !e.repeat) { toggleSound(); return; }
+    const playing = cells.length > 0, on = comb.contains(document.activeElement);
+    const step = ARROWS[e.key];
+    if (step && playing) {
+      if (on) { // the first press only shows where ye are
+        const c = cells[at], r = c.r + step[1];
+        const row = cells.map((o, i) => [o, i]).filter(([o]) => o.r === r);
+        if (step[1] && row.length) at = row.sort((a, b) => Math.abs(x(a[0]) - x(c)) - Math.abs(x(b[0]) - x(c)))[0][1];
+        else if (step[0] && cells[at + step[0]]?.r === c.r) at += step[0];
+      }
+      hexes.forEach((el, i) => el.setAttribute("tabindex", i === at ? 0 : -1));
+      hexes[at].focus();
+      e.preventDefault();
+    } else if ((e.key === "Enter" || e.key === " ") && on) {
+      e.preventDefault();
+      if (!e.repeat) act(CELL, at);
+    } else if (e.key === "Escape" && playing) {
+      act(PUT_DOWN);
+    } else {
+      const action = KEYS[e.key.toLowerCase()];
+      if (playing && action && !e.repeat && panel.querySelector(`[data-action="${action}"]`)) { e.preventDefault(); act(action); }
+    }
+  });
+
+  odin.runWasm("game.wasm", null, {
+    env: {
+      now_ms: () => Date.now(),
+      load_game: (ptr, len) => {
+        try {
+          const kept = atob(localStorage.getItem(GAME) || "");
+          if (kept.length !== len) return false;
+          bytes(ptr, len).set(Uint8Array.from(kept, (c) => c.charCodeAt(0)));
+          return true;
+        } catch { return false; }
+      },
+      save_game: (ptr, len) => {
+        try { localStorage.setItem(GAME, btoa(String.fromCharCode(...bytes(ptr, len)))); } catch { /* private window: not kept */ }
+      },
+      dom_clear: () => { elems = []; cells = []; },
+      dom_add: (kind, action, arg, ptr, len) => { elems.push({ kind, action, arg, text: memory.loadString(ptr, len) }); },
+      dom_cell: (q, r, piece, flags) => { cells.push({ q, r, piece, on: FLAG.filter((_, i) => flags & (1 << i)) }); },
+      dom_end: render,
+      play_sound: (id, pieces) => play(SOUND[id], pieces),
+    },
+  }, memory);
+})();
+</script>
+</body>
+</html>
